@@ -28,3 +28,26 @@ def test_dcgm_exporter_rollout_and_scrape_are_verified():
     content = TASKS.read_text()
     assert "rollout status daemonset/dcgm-exporter" in content
     assert 'query=up%7Bjob%3D%22dcgm-exporter%22%7D' in content
+
+
+SERVICE_TMPL = ROLE_ROOT / "templates" / "llm-homelab-host-status.service.j2"
+TIMER_TMPL = ROLE_ROOT / "templates" / "llm-homelab-host-status.timer.j2"
+
+
+def test_host_status_timer_deployed():  # issue-146 AC1
+    tasks = TASKS.read_text()
+    assert "llm-homelab-host-status.sh" in tasks
+    assert "/usr/local/sbin/llm-homelab-host-status" in tasks
+    assert 'mode: "0755"' in tasks
+    assert "llm-homelab-host-status.service" in tasks
+    assert "llm-homelab-host-status.timer" in tasks
+    assert "daemon_reload: true" in tasks
+    timer = TIMER_TMPL.read_text()
+    assert "OnCalendar=*:0/5" in timer
+    assert "Persistent=true" in timer
+    service = SERVICE_TMPL.read_text()
+    assert "ExecStart=/usr/local/sbin/llm-homelab-host-status" in service
+    start = tasks.index("Enable llm-homelab host status timer")
+    block = tasks[start:start + 400]
+    assert "enabled: true" in block
+    assert "state: started" in block

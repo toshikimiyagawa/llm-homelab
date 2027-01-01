@@ -11,3 +11,5 @@ letsencrypt_email: toshi402@gmail.com
 letsencrypt_server: https://acme-v02.api.letsencrypt.org/directory
 grafana_domain: "grafana.{{ base_domain }}"
 prometheus_domain: "prometheus.{{ base_domain }}"
+# issue-146: host status textfile metrics read by node-exporter
+prometheus_host_status_textfile_dir: /var/lib/node_exporter/textfile_collector
