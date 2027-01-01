@@ -1,5 +1,7 @@
 {
-  "tier": 0,
-  "phase": "done",
-  "note": "no active feature"
+  "feature": "issue-140-tailscale-up-error",
+  "tier": 1,
+  "phase": "implement",
+  "spec": "specs/issue-140-tailscale-up-error/",
+  "note": "Frozen design handoff for GitHub issue #140"
 }
