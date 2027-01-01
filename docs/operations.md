@@ -423,7 +423,7 @@ vLLM は環境の公開方法に合わせ、WARP 越しに LAN IP / port また�
 curl http://<llm01-lan-ip>:<vllm-port>/v1/chat/completions \
   -H "Authorization: Bearer dummy" \
   -H "Content-Type: application/json" \
-  -d '{"model":"qwen3.5-122b-a10b-nvfp4","stream":true,"messages":[{"role":"user","content":"hi"}]}'
+  -d '{"model":"qwen3.8-flash-next-nvfp4","stream":true,"messages":[{"role":"user","content":"hi"}]}'
 ```
 
 Hermes agent などから検索 tool を使わせる場合、vLLM Deployment は
@@ -444,7 +444,7 @@ OpenAI-compatible API で tool choice が受理されるかは、WARP 接続後�
 curl http://<llm01-lan-ip>:<vllm-port>/v1/chat/completions \
   -H "Authorization: Bearer dummy" \
   -H "Content-Type: application/json" \
-  -d '{"model":"qwen3.5-122b-a10b-nvfp4","tool_choice":"auto","tools":[{"type":"function","function":{"name":"web_search","description":"Search the web for current information.","parameters":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}}}],"messages":[{"role":"user","content":"今日のニュースを検索して要約して"}]}'
+  -d '{"model":"qwen3.8-flash-next-nvfp4","tool_choice":"auto","tools":[{"type":"function","function":{"name":"web_search","description":"Search the web for current information.","parameters":{"type":"object","properties":{"query":{"type":"string"}},"required":["query"]}}}],"messages":[{"role":"user","content":"今日のニュースを検索して要約して"}]}'
 ```
 
 ### 運用検証チェックリスト
@@ -465,6 +465,74 @@ ansible-playbook playbooks/23-cloudflare-smoke-test.yml
 ```
 
 `cloudflared.service` の active/enabled、sshd の `PasswordAuthentication no` と `TrustedUserCAKeys` をアサートする。
+
+## vLLM モデル入れ替え（Qwen3.8-Flash-Next-NVFP4）
+
+### モデル取得
+
+モデル取得は Ansible 化しない。llm01 上で、vLLM と同じ固定 image を使う一回限りの Pod で
+`/opt/models/Qwen3.8-Flash-Next-NVFP4` に revision 固定で取得する（約 186GB、HF token 不要）。
+事前に `/opt` の空きが 250GB 以上あることを確認する。
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: qwen38-download
+  namespace: vllm
+spec:
+  restartPolicy: Never
+  nodeSelector:
+    kubernetes.io/hostname: llm01
+  containers:
+    - name: download
+      image: vllm/vllm-openai@sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8
+      command: ["python3", "-c"]
+      args:
+        - |
+          from huggingface_hub import snapshot_download
+          snapshot_download(repo_id="primitive-ai/Qwen3.8-Flash-Next-NVFP4",
+                            revision="e1b0da67618c246d4eccc6dc4cc9f9a1c2f94355",
+                            local_dir="/models/Qwen3.8-Flash-Next-NVFP4",
+                            max_workers=8)
+      volumeMounts:
+        - name: models
+          mountPath: /models
+  volumes:
+    - name: models
+      hostPath:
+        path: /opt/models
+        type: Directory
+```
+
+```bash
+sudo k3s kubectl apply -f qwen38-download.yml
+sudo k3s kubectl -n vllm logs -f qwen38-download
+sudo k3s kubectl -n vllm delete pod qwen38-download   # Succeeded を確認後
+```
+
+取得後、`config.json` と `*.safetensors` が揃っていること（safetensors の数が HF の revision と一致すること）を確認してから `playbooks/09-vllm.yml` を適用する。
+
+### 適用後の確認
+
+- vLLM Pod が Ready、`/v1/models` が `qwen3.8-flash-next-nvfp4` を返す。
+- 上記の tool choice smoke request が `finish_reason=tool_calls` を返す。
+- `grep MemAvailable /proc/meminfo` が 8GiB 以上。下回る、OOM、readiness が 2400 秒以内に Ready にならない場合は切り戻す。
+
+### 切り戻し（Qwen3.5-122B-A10B-NVFP4）
+
+Qwen3.5 のモデルディレクトリは `/opt/models/Qwen3.5-122B-A10B-NVFP4` に残している。次の値に戻して `ansible-playbook playbooks/09-vllm.yml` を再実行する。
+
+| 変数 | 値 |
+|------|----|
+| `vllm_image_digest` | `sha256:690e6f539ad5745f0637f6eb0aff180733778e80c3a15fbed66952b131456aa2`（2027-01-01 時点の稼働 image。`latest` には戻さない） |
+| `vllm_model` | `/models/Qwen3.5-122B-A10B-NVFP4` |
+| `vllm_served_model_name` | `qwen3.5-122b-a10b-nvfp4` |
+| `vllm_model_dir` | `Qwen3.5-122B-A10B-NVFP4` |
+| `vllm_gpu_memory_utilization` | `"0.90"` |
+| `vllm_max_num_seqs` | `4` |
+
+n-gram offload 用の env / `--distributed-executor-backend mp` / `/dev/shm` は Qwen3.5 でも害はないが、切り戻し PR で外してよい。
 
 ## 緊急対応
 

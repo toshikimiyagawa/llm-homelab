@@ -142,17 +142,28 @@ def test_deployment_is_text_only_no_multimodal_flags():
     assert "--allowed-local-media-path" not in content
 
 
-def test_software_stack_doc_reflects_qwen35_122b_nvfp4():
+def test_software_stack_doc_reflects_qwen38_flash_next_nvfp4():
     content = SOFTWARE_STACK_DOC.read_text()
-    assert "Qwen3.5-122B-A10B-NVFP4" in content
-    assert "NVFP4" in content
-    assert "Qwen/Qwen3-30B-A3B" not in content
+    assert "Qwen3.8-Flash-Next-NVFP4" in content
+    assert "n-gram" in content
+    assert "0.92" in content
+    assert "sha256:fc120ece" in content
+    assert "`vllm/vllm-openai:latest`" not in content
 
 
-def test_operations_doc_curl_example_uses_qwen35_122b_nvfp4():
+def test_operations_doc_curl_example_uses_qwen38():
     content = OPERATIONS_DOC.read_text()
-    assert '"model":"qwen3.5-122b-a10b-nvfp4"' in content
+    assert '"model":"qwen3.8-flash-next-nvfp4"' in content
+    assert '"model":"qwen3.5-122b-a10b-nvfp4"' not in content
     assert "qwen3-32b" not in content
+
+
+def test_operations_doc_has_download_and_rollback():
+    content = OPERATIONS_DOC.read_text()
+    assert "e1b0da67618c246d4eccc6dc4cc9f9a1c2f94355" in content
+    assert (
+        "sha256:690e6f539ad5745f0637f6eb0aff180733778e80c3a15fbed66952b131456aa2"
+    ) in content
 
 
 def test_api_verification_uses_service_endpoint_not_pod_tools():
