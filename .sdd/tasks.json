@@ -126,5 +126,13 @@
     "status": "completed",
     "handoff": "specs/issue-128-warp-private-network/handoff.md",
     "blocked_reason": null
+  },
+  {
+    "id": "issue-140-tailscale-up-error",
+    "phase": "done",
+    "assigned_agent": "claude",
+    "status": "completed",
+    "handoff": null,
+    "blocked_reason": null
   }
 ]
