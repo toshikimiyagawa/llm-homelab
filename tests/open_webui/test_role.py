@@ -118,7 +118,7 @@ def test_docs_explain_long_conversation_limit_and_workaround():
     software = SOFTWARE_DOC.read_text()
     ops = OPS_DOC.read_text()
     assert "max_tokens" in software
-    assert "40960" in software
+    assert "131072" in software
     assert "vllm.exceptions.VLLMValidationError" in ops
     assert "max_tokens" in ops
     assert "長い会話" in ops or "長い会話" in software

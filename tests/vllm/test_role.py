@@ -62,7 +62,7 @@ def test_runtime_limits():
     seqs = re.search(r"^vllm_max_num_seqs:\s*(\d+)", content, re.MULTILINE)
     assert seqs and int(seqs.group(1)) == 4
     ctx = re.search(r"^vllm_max_model_len:\s*(\d+)", content, re.MULTILINE)
-    assert ctx and int(ctx.group(1)) == 32768
+    assert ctx and int(ctx.group(1)) == 131072
 
 
 def test_group_vars_serves_qwen38_flash_next_nvfp4():
@@ -216,3 +216,10 @@ def test_pod_verification_is_read_only():  # issue-147 AC3
     task = _pod_verify_task()
     assert "changed_when: false" in task
     assert "delete" not in task
+
+
+def test_software_stack_doc_describes_131072_context():  # vllm-context-131072 AC3
+    content = SOFTWARE_STACK_DOC.read_text()
+    assert "131072" in content
+    assert "context は 32K" not in content
+    assert "40960" not in content
