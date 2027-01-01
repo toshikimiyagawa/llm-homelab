@@ -1,1 +1,7 @@
-{"tier":0,"phase":"done","note":"no active feature"}
+{
+  "feature": "issue-150-pod-verify",
+  "tier": 1,
+  "phase": "implement",
+  "spec": "specs/issue-150-pod-verify/",
+  "note": ""
+}
