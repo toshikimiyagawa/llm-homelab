@@ -145,9 +145,9 @@
   },
   {
     "id": "issue-146-reboot-driver-alerts",
-    "phase": "verify",
+    "phase": "done",
     "assigned_agent": "claude",
-    "status": "in_progress",
+    "status": "completed",
     "handoff": null,
     "blocked_reason": null
   }
