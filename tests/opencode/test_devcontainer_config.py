@@ -66,7 +66,7 @@ def test_default_model_points_to_qwen38_flash_next_nvfp4():
 def test_qwen_model_defines_context_and_output_limits():
     model = _opencode_config_json()["provider"]["vllm"]["models"]["qwen3.8-flash-next-nvfp4"]
     assert model["limit"] == {
-        "context": 32768,
+        "context": 131072,
         "output": 8192,
     }
 

@@ -14,6 +14,6 @@ vllm_domain: "vllm.{{ base_domain }}"
 vllm_gpu_memory_utilization: "0.92"
 vllm_port: 8000
 vllm_model_dir: Qwen3.8-Flash-Next-NVFP4
-vllm_max_model_len: 32768
+vllm_max_model_len: 131072
 # Air-cooled 24/7 host without AC: keep concurrency low (checkpoint uses 36).
 vllm_max_num_seqs: 4

@@ -52,7 +52,7 @@ k3s Deployment として `vllm` namespace に導入する。
 |------|--------|
 | image | `vllm/vllm-openai:qwen38-flash-next` を digest `sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8` で固定 |
 | GPU | RTX Pro 6000（UUID: `GPU-079e606a-926e-e5d4-dcd3-6322c089ef8a`） |
-| モデル | `Qwen3.8-Flash-Next-NVFP4`（`primitive-ai/Qwen3.8-Flash-Next-NVFP4`、MoE 125B/6B active + 51B n-gram embedding、NVFP4 4bit、テキスト専用）を `/opt/models` に手動配置。context は 32K |
+| モデル | `Qwen3.8-Flash-Next-NVFP4`（`primitive-ai/Qwen3.8-Flash-Next-NVFP4`、MoE 125B/6B active + 51B n-gram embedding、NVFP4 4bit、テキスト専用）を `/opt/models` に手動配置。context は 128K（`max_model_len=131072`） |
 | GPU メモリ | `gpu_memory_utilization=0.92`（VRAM 約 88.8GiB） |
 | ホスト RAM | n-gram embedding table（BF16 約 95GB = 約 89GiB）を CPU offload |
 | API | OpenAI 互換（`/v1/chat/completions`, `/v1/models`） |
@@ -109,7 +109,7 @@ Open WebUI のユーザー、設定、SQLite データベースは `/opt/open-we
 
 Ollama は認証なし API を外部公開しないため `127.0.0.1:11434` のみに bind する。Open WebUI pod は `hostNetwork: true` と `llm01 to 127.0.0.1` の hostAlias により、Ollama の bind 設定を変更せずに接続する。
 
-Open WebUI の全体デフォルト推論パラメータは `DEFAULT_MODEL_PARAMS` で与え、`max_tokens` は `8192` に固定する。これは `vLLM` の `max_model_len=40960` を長い会話履歴で超えにくくするための初期値で、必要な場合は Open WebUI のモデルごとの設定で上書きする。
+Open WebUI の全体デフォルト推論パラメータは `DEFAULT_MODEL_PARAMS` で与え、`max_tokens` は `8192` に固定する。これは `vLLM` の `max_model_len=131072` を長い会話履歴で超えにくくするための初期値で、必要な場合は Open WebUI のモデルごとの設定で上書きする。
 
 アクセス URL（要 Cloudflare WARP 接続）:
 

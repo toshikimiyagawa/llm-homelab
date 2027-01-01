@@ -77,7 +77,7 @@ post_install:
               "qwen3.8-flash-next-nvfp4": {
                 "name": "Qwen3.8-Flash-Next-NVFP4",
                 "limit": {
-                  "context": 32768,
+                  "context": 131072,
                   "output": 8192
                 }
               }
