@@ -137,9 +137,9 @@
   },
   {
     "id": "qwen38-flash-next-nvfp4",
-    "phase": "implement",
+    "phase": "verify",
     "assigned_agent": "claude",
-    "status": "pending",
+    "status": "in_progress",
     "handoff": null,
     "blocked_reason": null
   }

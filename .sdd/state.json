@@ -1,7 +1,5 @@
 {
-  "feature": "qwen38-flash-next-nvfp4",
-  "tier": 2,
-  "phase": "implement",
-  "spec": "specs/qwen38-flash-next-nvfp4/",
-  "note": "Frozen design handoff for Qwen3.8-Flash-Next NVFP4 migration"
+  "tier": 0,
+  "phase": "done",
+  "note": "no active feature"
 }
