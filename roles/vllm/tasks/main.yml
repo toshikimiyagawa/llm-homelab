@@ -96,8 +96,9 @@
   tags:
     - vllm
 
-# Check the Deployment's current ReplicaSet instead of the first pod, so
-# leftover Failed pods from older ReplicaSets do not cause false failures.
+# Check the Deployment's ready replica count instead of the first pod, so
+# leftover Failed pods from older ReplicaSets (never Ready) do not cause
+# false failures.
 - name: Verify vLLM pod is Running
   ansible.builtin.command: >-
     k3s kubectl -n {{ vllm_namespace }} get deployment vllm

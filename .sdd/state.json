@@ -1,7 +1,5 @@
 {
-  "feature": "issue-147-vllm-pod-verify",
-  "tier": 1,
-  "phase": "implement",
-  "spec": "specs/issue-147-vllm-pod-verify/",
-  "note": "Frozen design handoff for GitHub issue #147"
+  "tier": 0,
+  "phase": "done",
+  "note": "no active feature"
 }
