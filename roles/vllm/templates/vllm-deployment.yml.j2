@@ -6,6 +6,9 @@ metadata:
   namespace: {{ vllm_namespace }}
 spec:
   replicas: 1
+  # Readiness can take up to 2400s while the n-gram table loads; the default
+  # 600s deadline would make `rollout status` fail before the pod can be Ready.
+  progressDeadlineSeconds: 3600
   strategy:
     type: Recreate
   selector:

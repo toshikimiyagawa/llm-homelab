@@ -172,3 +172,20 @@ def test_api_verification_uses_service_endpoint_not_pod_tools():
     assert "get service vllm" in content
     assert "kubectl -n {{ vllm_namespace }} exec" not in content
     assert "-- wget" not in content
+
+
+def test_progress_deadline_covers_table_load():
+    # Default progressDeadlineSeconds (600) makes `rollout status` fail fast
+    # long before the 2400s readiness window ends.
+    content = DEPLOYMENT_TMPL.read_text()
+    match = re.search(r"progressDeadlineSeconds:\s*(\d+)", content)
+    assert match, "Deployment must set progressDeadlineSeconds"
+    assert int(match.group(1)) >= 3600
+
+
+def test_rollback_doc_names_variable_files():
+    content = OPERATIONS_DOC.read_text()
+    rollback = content[content.index("### 切り戻し"):]
+    assert "inventory/group_vars/all/vars.yml" in rollback
+    assert "roles/vllm/defaults/main.yml" in rollback
+    assert "害はない" not in rollback

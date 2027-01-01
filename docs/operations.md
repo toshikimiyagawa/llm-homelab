@@ -521,18 +521,18 @@ sudo k3s kubectl -n vllm delete pod qwen38-download   # Succeeded を確認後
 
 ### 切り戻し（Qwen3.5-122B-A10B-NVFP4）
 
-Qwen3.5 のモデルディレクトリは `/opt/models/Qwen3.5-122B-A10B-NVFP4` に残している。次の値に戻して `ansible-playbook playbooks/09-vllm.yml` を再実行する。
+Qwen3.5 のモデルディレクトリは `/opt/models/Qwen3.5-122B-A10B-NVFP4` に残している。次の値に戻して `ansible-playbook playbooks/09-vllm.yml` を再実行する。`vllm_model` と `vllm_served_model_name` は `inventory/group_vars/all/vars.yml` が role defaults を上書きするため、両方のファイルを確認する。
 
-| 変数 | 値 |
-|------|----|
-| `vllm_image_digest` | `sha256:690e6f539ad5745f0637f6eb0aff180733778e80c3a15fbed66952b131456aa2`（2027-01-01 時点の稼働 image。`latest` には戻さない） |
-| `vllm_model` | `/models/Qwen3.5-122B-A10B-NVFP4` |
-| `vllm_served_model_name` | `qwen3.5-122b-a10b-nvfp4` |
-| `vllm_model_dir` | `Qwen3.5-122B-A10B-NVFP4` |
-| `vllm_gpu_memory_utilization` | `"0.90"` |
-| `vllm_max_num_seqs` | `4` |
+| 変数 | ファイル | 値 |
+|------|----------|----|
+| `vllm_image_digest` | `roles/vllm/defaults/main.yml` | `sha256:690e6f539ad5745f0637f6eb0aff180733778e80c3a15fbed66952b131456aa2`（2027-01-01 時点の稼働 image。`latest` には戻さない） |
+| `vllm_model` | `inventory/group_vars/all/vars.yml`（と defaults） | `/models/Qwen3.5-122B-A10B-NVFP4` |
+| `vllm_served_model_name` | `inventory/group_vars/all/vars.yml`（と defaults） | `qwen3.5-122b-a10b-nvfp4` |
+| `vllm_model_dir` | `roles/vllm/defaults/main.yml` | `Qwen3.5-122B-A10B-NVFP4` |
+| `vllm_gpu_memory_utilization` | `roles/vllm/defaults/main.yml` | `"0.90"` |
+| `vllm_max_num_seqs` | `roles/vllm/defaults/main.yml` | `4` |
 
-n-gram offload 用の env / `--distributed-executor-backend mp` / `/dev/shm` は Qwen3.5 でも害はないが、切り戻し PR で外してよい。
+n-gram offload 用の env（`VLLM_PLE_*`）、`--distributed-executor-backend mp`、`/dev/shm` は旧 image での挙動を検証していないため、切り戻し時は `roles/vllm/templates/vllm-deployment.yml.j2` から外す。
 
 ## 緊急対応
 
