@@ -1,7 +1,1 @@
-{
-  "feature": "vllm-context-131072",
-  "tier": 1,
-  "phase": "implement",
-  "spec": "specs/vllm-context-131072/",
-  "note": ""
-}
+{"tier":0,"phase":"done","note":"no active feature"}
