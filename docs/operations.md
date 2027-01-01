@@ -538,7 +538,7 @@ n-gram offload 用の env（`VLLM_PLE_*`）、`--distributed-executor-backend mp
 
 サーバーが応答しない場合:
 
-1. Tailscale経由でSSH接続を試す。Tailscale 自体がつながらない場合は「Tailscale 接続の復旧」を参照する。
+1. Tailscale経由でSSH接続を試す。Tailscale 自体がつながらない場合は「Tailscale 接続の復旧」を参照する。LAN IP を変更した直後なら「LAN IP の変更」も確認する。
 2. ダメなら実家に物理アクセスを依頼する。
 3. 復旧後、`ansible-playbook playbooks/site.yml`で再構築できる状態を維持する。
 
@@ -592,3 +592,49 @@ sudo journalctl -u tailscaled -b --no-pager | grep -E "nodeKeyExpired|invalid ke
 5. 管理画面で llm01 の **Disable key expiry** を設定し、重複したマシン（`llm01-1` など）があれば古い方を削除する。
 
 auth key を使わず一時的に復旧する場合は、`ssh -t llm01 sudo tailscale up` で表示される URL をブラウザで開いて認証する。この場合も SOPS の auth key は別途ローテーションしておく。
+
+## LAN IP の変更
+
+固定 IP は Phase 0 の手動設定（`/etc/netplan/00-installer-config.yaml`）で、Ansible では管理しない。IP を変更した場合、k3s は起動時に検出したノード IP を保持しているため、次の手順で追従させる。
+
+### 症状
+
+- `sudo k3s kubectl get nodes -o wide` の INTERNAL-IP が旧 IP のまま。
+- `hostNetwork` を使う Pod（Open WebUI など）の readiness probe が旧 IP に対して `no route to host` で失敗する。
+- `systemctl restart k3s` すると、次のエラーで起動と停止を繰り返す。
+
+  ```
+  failed to start networking: unable to initialize network policy controller: error getting node subnet: failed to find interface with specified node ip
+  ```
+
+  network policy controller が API 上の Node に残った旧 IP を参照するため。kubelet が Node のアドレスを更新する前に k3s が落ちるので、自然には回復しない。
+
+### 手順
+
+1. network policy controller を一時的に無効化して k3s を起動する。
+
+   ```bash
+   sudo mkdir -p /etc/rancher/k3s/config.yaml.d
+   echo "disable-network-policy: true" | sudo tee /etc/rancher/k3s/config.yaml.d/99-lan-ip-change-temp.yaml
+   sudo systemctl restart k3s
+   ```
+
+2. Node の INTERNAL-IP が新しい IP に更新されたことを確認する。
+
+   ```bash
+   sudo k3s kubectl get nodes -o wide
+   ```
+
+3. 一時設定を削除し、元の設定で k3s を再起動する。
+
+   ```bash
+   sudo rm /etc/rancher/k3s/config.yaml.d/99-lan-ip-change-temp.yaml
+   sudo rmdir /etc/rancher/k3s/config.yaml.d
+   sudo systemctl restart k3s
+   ```
+
+4. `journalctl -u k3s` に `failed to find interface` が出ていないこと、Open WebUI が Ready になり `http://<新しい LAN IP>:8080/health` が 200 を返すことを確認する。
+
+k3s の再起動中は k3s の API が使えない。稼働中のコンテナは止まらないが、再起動で落ちた Pod は k3s が戻るまで復旧しない。
+
+あわせて、LAN の CIDR を前提にしている設定（Cloudflare WARP の `warp_private_network_cidr`、`dotfiles/.ssh/config` の `Hostname`）も見直す。
