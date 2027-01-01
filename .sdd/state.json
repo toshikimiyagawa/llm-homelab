@@ -1,5 +1,7 @@
 {
-  "tier": 0,
-  "phase": "done",
-  "note": "no active feature"
+  "feature": "issue-146-reboot-driver-alerts",
+  "tier": 2,
+  "phase": "implement",
+  "spec": "specs/issue-146-reboot-driver-alerts/",
+  "note": "Frozen design handoff for GitHub issue #146"
 }

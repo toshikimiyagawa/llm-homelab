@@ -1,6 +1,6 @@
 # Spec: issue-146 再起動待ち・NVIDIA ドライバ不一致の Discord 通知
 
-**Status**: draft
+**Status**: frozen
 **Tier**: 2
 **Issue**: #146
 **Created**: 2027-01-01
