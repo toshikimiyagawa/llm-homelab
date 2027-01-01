@@ -344,10 +344,10 @@ terraform -chdir=infra/cloudflare init
 `infra/cloudflare/terraform.tfvars` に account ID / zone ID / domain / host ID / allowed email / WARP private network CIDR を設定する。`llm01` の実環境では次の CIDR を使う。
 
 ```hcl
-warp_private_network_cidr = "192.168.0.0/17"
+warp_private_network_cidr = "192.168.0.0/23"
 ```
 
-`192.168.0.0/17` は接続元 LAN と衝突しうる。WARP 接続中にローカルネットワークや `llm01` への到達に問題がある場合は、`warp_private_network_cidr` をより狭い範囲に変更して再適用する。
+`192.168.0.0/23` は接続元 LAN と衝突しうる。WARP 接続中にローカルネットワークや `llm01` への到達に問題がある場合は、`warp_private_network_cidr` をより狭い範囲に変更して再適用する。
 
 既存 Tunnel がある場合は import する。
 
