@@ -121,6 +121,82 @@
   tags:
     - prometheus
 
+- name: Deploy Alertmanager Discord webhook Secret
+  no_log: true
+  become: true
+  tags:
+    - prometheus
+  block:
+    - name: Render Alertmanager Discord webhook Secret
+      ansible.builtin.template:
+        src: alertmanager-discord-secret.yml.j2
+        dest: /tmp/alertmanager-discord-secret.yml
+        mode: "0600"
+      no_log: true
+
+    - name: Apply Alertmanager Discord webhook Secret
+      ansible.builtin.command: k3s kubectl apply -f /tmp/alertmanager-discord-secret.yml
+      register: prometheus_discord_secret_apply
+      changed_when: >-
+        'configured' in prometheus_discord_secret_apply.stdout or
+        'created' in prometheus_discord_secret_apply.stdout
+      no_log: true
+  always:
+    - name: Remove Alertmanager Discord webhook Secret manifest from /tmp
+      ansible.builtin.file:
+        path: /tmp/alertmanager-discord-secret.yml
+        state: absent
+
+- name: Create node-exporter textfile collector directory
+  ansible.builtin.file:
+    path: "{{ prometheus_host_status_textfile_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags:
+    - prometheus
+    - host-status
+
+- name: Install llm-homelab host status script
+  ansible.builtin.copy:
+    src: llm-homelab-host-status.sh
+    dest: /usr/local/sbin/llm-homelab-host-status
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags:
+    - prometheus
+    - host-status
+
+- name: Install llm-homelab host status systemd units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - llm-homelab-host-status.service
+    - llm-homelab-host-status.timer
+  become: true
+  tags:
+    - prometheus
+    - host-status
+
+- name: Enable llm-homelab host status timer
+  ansible.builtin.systemd:
+    name: llm-homelab-host-status.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  tags:
+    - prometheus
+    - host-status
+
 - name: Deploy kube-prometheus-stack HelmChart addon
   ansible.builtin.copy:
     dest: "{{ prometheus_manifest_dir }}/kube-prometheus-stack.yaml"
@@ -141,7 +217,30 @@
         createNamespace: true
         valuesContent: |-
           alertmanager:
-            enabled: false
+            enabled: true
+            alertmanagerSpec:
+              secrets:
+                - alertmanager-discord-webhook
+            config:
+              route:
+                receiver: "null"
+                repeat_interval: 24h
+                routes:
+                  - receiver: discord
+                    matchers:
+                      - 'notify="discord"'
+              receivers:
+                - name: "null"
+                - name: discord
+                  discord_configs:
+                    - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord-webhook/webhook_url
+                      send_resolved: true
+          prometheus-node-exporter:
+            extraArgs:
+              # chart defaults (kept verbatim) + textfile collector for issue-146
+              - '--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)'
+              - '--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$'
+              - '--collector.textfile.directory=/host/root/var/lib/node_exporter/textfile_collector'
           grafana:
             adminPassword: "{{ grafana_admin_password }}"
             ingress:
@@ -208,6 +307,33 @@
   delay: 30
   until: prometheus_rollout.rc == 0
   changed_when: false
+  become: true
+  tags:
+    - prometheus
+
+- name: Render llm-homelab host PrometheusRule manifest
+  ansible.builtin.template:
+    src: llm-homelab-host-rules.yml.j2
+    dest: /tmp/llm-homelab-host-rules.yml
+    mode: "0600"
+  become: true
+  tags:
+    - prometheus
+
+- name: Apply llm-homelab host PrometheusRule
+  ansible.builtin.command: k3s kubectl apply -f /tmp/llm-homelab-host-rules.yml
+  register: prometheus_host_rules_apply
+  changed_when: >-
+    'configured' in prometheus_host_rules_apply.stdout or
+    'created' in prometheus_host_rules_apply.stdout
+  become: true
+  tags:
+    - prometheus
+
+- name: Remove llm-homelab host PrometheusRule manifest from /tmp
+  ansible.builtin.file:
+    path: /tmp/llm-homelab-host-rules.yml
+    state: absent
   become: true
   tags:
     - prometheus

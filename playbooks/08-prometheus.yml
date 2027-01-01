@@ -15,5 +15,10 @@
       ansible.builtin.set_fact:
         cloudflare_dns01_api_token: "{{ cloudflare_dns01_api_token }}"
       no_log: true
+
+    - name: Cache Discord webhook URL
+      ansible.builtin.set_fact:
+        discord_webhook_url: "{{ discord_webhook_url }}"
+      no_log: true
   roles:
     - prometheus

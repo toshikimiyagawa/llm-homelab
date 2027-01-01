@@ -1,0 +1,49 @@
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: llm-homelab-host
+  namespace: {{ prometheus_namespace }}
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: llm-homelab-host
+      rules:
+        - alert: NvidiaDriverMismatch
+          expr: llm_homelab_nvidia_driver_mismatch == 1
+          for: 5m
+          labels:
+            severity: critical
+            notify: discord
+          annotations:
+            summary: "llm01: NVIDIA ドライバのカーネルモジュールと userspace が不一致"
+            description: >-
+              読み込み中のモジュール {{ '{{' }} $labels.loaded {{ '}}' }}、インストール済みモジュール
+              {{ '{{' }} $labels.installed_module {{ '}}' }}、userspace {{ '{{' }} $labels.userspace {{ '}}' }}。
+              新しい GPU コンテナが起動できない状態です。再起動を計画してください
+              （docs/operations.md「再起動待ち・NVIDIA ドライバ不一致の通知」）。
+        - alert: NodeRebootRequired
+          expr: llm_homelab_reboot_required == 1
+          for: 1h
+          labels:
+            severity: warning
+            notify: discord
+          annotations:
+            summary: "llm01: 再起動待ちの更新があります"
+            description: >-
+              /var/run/reboot-required が 1 時間以上存在します。都合のよい時間に再起動を計画してください
+              （docs/operations.md「再起動待ち・NVIDIA ドライバ不一致の通知」）。
+        - alert: HostStatusMetricsMissing
+          expr: >-
+            absent(llm_homelab_reboot_required)
+            or (time() - node_textfile_mtime_seconds{file=~".*llm_homelab_host_status.prom"} > 1800)
+          for: 15m
+          labels:
+            severity: warning
+            notify: discord
+          annotations:
+            summary: "llm01: ホスト状態メトリクスが更新されていません"
+            description: >-
+              llm-homelab-host-status.timer が止まっている可能性があります。
+              `systemctl status llm-homelab-host-status.timer` を確認してください。

@@ -73,6 +73,7 @@ def test_infra_sops_file_is_encrypted_and_has_required_keys():
     assert "sops:" in content
     assert "cloudflare_dns01_api_token" in content
     assert "cloudflared_tunnel_token" in content
+    assert "discord_webhook_url" in content
     assert "cloudflared_tunnel_credentials" not in content
 
 

@@ -100,6 +100,16 @@ cert-manager の DNS01 チャレンジ用に Cloudflare API Token を使用す�
 旧方式では `inventory/group_vars/all/vault.yml` の `cloudflare_api_token` に格納していた。
 SOPS 移行後は Vault 内の旧 `cloudflare_api_token` を削除し、Cloudflare 側で token rotation を人間が実施する。
 
+## Discord Webhook URL
+
+Alertmanager の Discord 通知先。URL 自体が投稿権限を持つシークレットなので平文でコミット・ログ出力しない。
+
+格納場所: `secrets/infra.sops.yml`（SOPS 暗号化）のキー名 `discord_webhook_url`
+
+`playbooks/08-prometheus.yml` が `no_log: true` で読み込み、`monitoring` namespace の Secret
+`alertmanager-discord-webhook`（キー `webhook_url`）として適用する。Alertmanager は
+`webhook_url_file` でこのファイルを参照するため、HelmChart の values には URL を書かない。
+
 ## Cloudflare Tunnel token
 
 `cloudflared` は Terraform-managed tunnel（issue #120）の token で Cloudflare に接続する。この token は tunnel 接続に使える機密値として扱う。
