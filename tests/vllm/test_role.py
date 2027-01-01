@@ -189,3 +189,30 @@ def test_rollback_doc_names_variable_files():
     assert "inventory/group_vars/all/vars.yml" in rollback
     assert "roles/vllm/defaults/main.yml" in rollback
     assert "害はない" not in rollback
+
+
+def _pod_verify_task():
+    content = TASKS.read_text()
+    start = content.index("- name: Verify vLLM pod is Running")
+    end = content.index("- name:", start + 1)
+    return content[start:end]
+
+
+def test_pod_verification_uses_deployment_ready_replicas():  # issue-147 AC1
+    task = _pod_verify_task()
+    assert "items[0]" not in task
+    assert "get deployment vllm" in task
+    assert "readyReplicas" in task
+
+
+def test_pod_verification_fails_without_ready_replicas():  # issue-147 AC2
+    task = _pod_verify_task()
+    assert re.search(r"failed_when:.*stdout.*!= *['\"]1['\"]", task) or re.search(
+        r"failed_when:.*stdout *\| *int *< *1", task
+    )
+
+
+def test_pod_verification_is_read_only():  # issue-147 AC3
+    task = _pod_verify_task()
+    assert "changed_when: false" in task
+    assert "delete" not in task

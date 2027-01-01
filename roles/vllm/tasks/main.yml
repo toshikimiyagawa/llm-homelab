@@ -96,13 +96,15 @@
   tags:
     - vllm
 
+# Check the Deployment's ready replica count instead of the first pod, so
+# leftover Failed pods from older ReplicaSets (never Ready) do not cause
+# false failures.
 - name: Verify vLLM pod is Running
   ansible.builtin.command: >-
-    k3s kubectl -n {{ vllm_namespace }} get pod
-    -l app=vllm
-    -o jsonpath='{.items[0].status.phase}'
-  register: vllm_phase
-  failed_when: vllm_phase.stdout != "Running"
+    k3s kubectl -n {{ vllm_namespace }} get deployment vllm
+    -o jsonpath='{.status.readyReplicas}'
+  register: vllm_ready
+  failed_when: vllm_ready.stdout != "1"
   changed_when: false
   become: true
   tags:
