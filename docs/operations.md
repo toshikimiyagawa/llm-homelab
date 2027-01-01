@@ -534,6 +534,63 @@ Qwen3.5 のモデルディレクトリは `/opt/models/Qwen3.5-122B-A10B-NVFP4` 
 
 n-gram offload 用の env（`VLLM_PLE_*`）、`--distributed-executor-backend mp`、`/dev/shm` は旧 image での挙動を検証していないため、切り戻し時は `roles/vllm/templates/vllm-deployment.yml.j2` から外す。
 
+## 再起動待ち・NVIDIA ドライバ不一致の通知
+
+unattended-upgrades は有効のまま、再起動が必要な状態を Discord へ通知する。
+`llm-homelab-host-status.timer` が 5 分毎に `llm_homelab_reboot_required` と
+`llm_homelab_nvidia_driver_mismatch` を textfile collector へ書き出し、Alertmanager が `notify: discord` のアラートを Discord に送る。
+解消すると resolved 通知が届き、発火中は 24 時間毎に再通知される。
+
+| アラート | 条件 | 重要度 | 対応 |
+|---------|------|--------|------|
+| `NvidiaDriverMismatch` | ロード中カーネルモジュールとインストール済みモジュール/ユーザースペースのバージョン不一致が 5 分継続 | critical | vLLM の新規 Pod が NVML を初期化できない。早めに再起動を計画する |
+| `NodeRebootRequired` | `/var/run/reboot-required` が 1 時間継続 | warning | 都合の良いタイミングで再起動する |
+| `HostStatusMetricsMissing` | メトリクス欠落、または textfile が 30 分以上更新されない状態が 15 分継続 | warning | timer / スクリプトを確認する |
+
+### 通知を受けたときの対応
+
+```bash
+# 不一致の確認（"Driver/library version mismatch" が出れば再起動が必要）
+nvidia-smi
+cat /proc/driver/nvidia/version
+modinfo -F version nvidia
+cat /var/run/reboot-required.pkgs
+
+# 推論を止めてよいタイミングで再起動する
+sudo reboot
+```
+
+再起動後、vLLM Pod が Ready になり、アラートの resolved 通知が届くことを確認する。
+
+`HostStatusMetricsMissing` の場合:
+
+```bash
+systemctl status llm-homelab-host-status.timer llm-homelab-host-status.service
+journalctl -u llm-homelab-host-status.service -n 50
+cat /var/lib/node_exporter/textfile_collector/llm_homelab_host_status.prom
+```
+
+### Webhook の登録・ローテーション
+
+1. Discord のチャンネル設定 → 連携サービス → ウェブフック で URL を発行する（ローテーション時は旧 Webhook を削除する）。
+2. `sops secrets/infra.sops.yml` で `discord_webhook_url` を登録・更新する。URL をシェル履歴やログに残さない。
+3. `ansible-playbook playbooks/08-prometheus.yml` を実行して Secret `alertmanager-discord-webhook` を更新する。
+   Alertmanager は通知のたびに `webhook_url_file` を読むため再起動は不要（kubelet が Secret を反映するまで数分かかることがある）。
+
+### テスト通知
+
+`amtool` で `notify=discord` を付けたテストアラートを送り、Discord に届くことを確認する。
+
+```bash
+sudo k3s kubectl -n monitoring exec statefulset/alertmanager-kube-prometheus-stack-alertmanager -c alertmanager -- \
+  amtool alert add DiscordTest notify=discord severity=info \
+  --annotation=summary="Discord 通知テスト" \
+  --end="$(date -u -d '+5 min' +%Y-%m-%dT%H:%M:%SZ)" \
+  --alertmanager.url=http://localhost:9093
+```
+
+`Watchdog` など `notify: discord` を持たないアラートは Discord に送られないことも合わせて確認する。
+
 ## 緊急対応
 
 サーバーが応答しない場合:

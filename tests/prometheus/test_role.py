@@ -154,3 +154,22 @@ def test_prometheus_playbook_caches_discord_webhook():  # issue-146 AC5
     block = playbook[start:start + 300]
     assert "discord_webhook_url: \"{{ discord_webhook_url }}\"" in block
     assert "no_log: true" in block
+
+
+def test_docs_describe_discord_alerts():  # issue-146 AC8
+    stack = (ROOT / "docs/software-stack.md").read_text()
+    ops = (ROOT / "docs/operations.md").read_text()
+    sec = (ROOT / "docs/security-and-secrets.md").read_text()
+    assert "Alertmanager" in stack and "Discord" in stack
+    start = ops.index("## 再起動待ち・NVIDIA ドライバ不一致の通知")
+    section = ops[start:ops.index("\n## ", start + 1)]
+    for word in (
+        "NvidiaDriverMismatch",
+        "NodeRebootRequired",
+        "HostStatusMetricsMissing",
+        "amtool",
+        "discord_webhook_url",
+        "nvidia-smi",
+    ):
+        assert word in section, word
+    assert "discord_webhook_url" in sec
