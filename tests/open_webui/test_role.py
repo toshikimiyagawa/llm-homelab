@@ -122,3 +122,27 @@ def test_docs_explain_long_conversation_limit_and_workaround():
     assert "vllm.exceptions.VLLMValidationError" in ops
     assert "max_tokens" in ops
     assert "長い会話" in ops or "長い会話" in software
+
+
+def _task(tasks, name):
+    start = tasks.index(f"- name: {name}")
+    end = tasks.find("\n- name:", start + 1)
+    return tasks[start:] if end == -1 else tasks[start:end]
+
+
+def test_pod_checks_do_not_depend_on_items0():  # issue-150 AC1
+    assert "items[0]" not in TASKS.read_text()
+
+
+def test_open_webui_pod_verified_by_deployment_ready_replicas():  # issue-150 AC2, AC5
+    task = _task(TASKS.read_text(), "Verify Open WebUI pod is Running")
+    assert "get deployment {{ open_webui_app_name }}" in task
+    assert "jsonpath='{.status.readyReplicas}'" in task
+    assert 'failed_when: open_webui_ready.stdout != "1"' in task
+    assert "changed_when: false" in task
+
+
+def test_open_webui_ollama_check_execs_into_deployment():  # issue-150 AC4, AC5
+    task = _task(TASKS.read_text(), "Verify Ollama is reachable from the Open WebUI pod")
+    assert "exec deployment/{{ open_webui_app_name }}" in task
+    assert "changed_when: false" in task

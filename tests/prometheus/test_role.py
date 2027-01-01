@@ -228,3 +228,33 @@ def test_docs_describe_discord_alerts():  # issue-146 AC8
         assert "webhook_url_file" not in doc
         assert "alertmanager-discord-webhook" not in doc
     assert "alertmanager-llm-homelab-config" in sec
+
+
+PROM_STS = "prometheus-kube-prometheus-stack-prometheus"
+
+
+def test_prometheus_role_does_not_depend_on_items0():  # issue-150 AC1
+    assert "items[0]" not in TASKS.read_text()
+
+
+def test_prometheus_and_grafana_verified_by_ready_replicas():  # issue-150 AC3, AC5
+    tasks = TASKS.read_text()
+    prom = _task_block(tasks, "Verify Prometheus pod is Running")
+    assert f"get statefulset {PROM_STS}" in prom
+    assert "jsonpath='{.status.readyReplicas}'" in prom
+    assert 'failed_when: prometheus_ready.stdout != "1"' in prom
+    assert "changed_when: false" in prom
+    grafana = _task_block(tasks, "Verify Grafana pod is Running")
+    assert "get deployment kube-prometheus-stack-grafana" in grafana
+    assert "jsonpath='{.status.readyReplicas}'" in grafana
+    assert 'failed_when: grafana_ready.stdout != "1"' in grafana
+    assert "changed_when: false" in grafana
+
+
+def test_scrape_checks_exec_into_prometheus_statefulset():  # issue-150 AC4, AC5
+    tasks = TASKS.read_text()
+    for name in ("Verify node-exporter metrics are scraped by Prometheus",
+                 "Verify DCGM Exporter metrics are scraped by Prometheus"):
+        task = _task_block(tasks, name)
+        assert f"exec statefulset/{PROM_STS}" in task, name
+        assert "changed_when: false" in task, name

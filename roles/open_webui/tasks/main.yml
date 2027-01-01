@@ -107,11 +107,10 @@
 
 - name: Verify Open WebUI pod is Running
   ansible.builtin.command: >-
-    k3s kubectl -n {{ open_webui_namespace }} get pod
-    -l app={{ open_webui_app_name }}
-    -o jsonpath='{.items[0].status.phase}'
-  register: open_webui_phase
-  failed_when: open_webui_phase.stdout != "Running"
+    k3s kubectl -n {{ open_webui_namespace }} get deployment {{ open_webui_app_name }}
+    -o jsonpath='{.status.readyReplicas}'
+  register: open_webui_ready
+  failed_when: open_webui_ready.stdout != "1"
   changed_when: false
   become: true
   tags:
@@ -137,7 +136,6 @@
 - name: Verify Ollama is reachable from the Open WebUI pod
   ansible.builtin.shell: |
     set -o pipefail
-    pod="$(k3s kubectl -n {{ open_webui_namespace }} get pod       -l app={{ open_webui_app_name }}       -o jsonpath='{.items[0].metadata.name}')"
     script='
     import json
     import os
@@ -146,7 +144,8 @@
     data = urllib.request.urlopen(os.environ["OLLAMA_URL"], timeout=10).read()
     json.loads(data)
     '
-    k3s kubectl -n {{ open_webui_namespace }} exec "$pod" --       env OLLAMA_URL="{{ open_webui_ollama_base_url }}/api/tags" python -c "$script"
+    k3s kubectl -n {{ open_webui_namespace }} exec deployment/{{ open_webui_app_name }} -- \
+      env OLLAMA_URL="{{ open_webui_ollama_base_url }}/api/tags" python -c "$script"
   args:
     executable: /bin/bash
   register: open_webui_ollama_reachability
