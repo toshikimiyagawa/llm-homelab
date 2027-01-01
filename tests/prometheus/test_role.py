@@ -51,3 +51,49 @@ def test_host_status_timer_deployed():  # issue-146 AC1
     block = tasks[start:start + 400]
     assert "enabled: true" in block
     assert "state: started" in block
+
+
+RULES_TMPL = ROLE_ROOT / "templates" / "llm-homelab-host-rules.yml.j2"
+
+
+def _kps_task():
+    tasks = TASKS.read_text()
+    start = tasks.index("- name: Deploy kube-prometheus-stack HelmChart addon")
+    end = tasks.index("\n- name:", start + 1)
+    return tasks[start:end]
+
+
+def test_node_exporter_reads_textfile_dir():  # issue-146 AC3
+    values = _kps_task()
+    assert "prometheus-node-exporter:" in values
+    assert (
+        "--collector.textfile.directory=/host/root/var/lib/node_exporter/textfile_collector"
+        in values
+    )
+    assert "--collector.filesystem.mount-points-exclude=" in values
+    assert "--collector.filesystem.fs-types-exclude=" in values
+
+
+def test_host_rules_define_three_alerts():  # issue-146 AC7
+    rules = RULES_TMPL.read_text()
+    assert "kind: PrometheusRule" in rules
+    assert "release: kube-prometheus-stack" in rules
+    for name in ("NvidiaDriverMismatch", "NodeRebootRequired", "HostStatusMetricsMissing"):
+        assert f"alert: {name}" in rules
+    assert "llm_homelab_nvidia_driver_mismatch == 1" in rules
+    assert "for: 5m" in rules
+    assert "llm_homelab_reboot_required == 1" in rules
+    assert "for: 1h" in rules
+    assert "absent(llm_homelab_reboot_required)" in rules
+    assert "node_textfile_mtime_seconds" in rules
+    assert "1800" in rules
+    assert "for: 15m" in rules
+    assert rules.count("notify: discord") == 3
+
+
+def test_host_rules_applied():  # issue-146 AC7
+    tasks = TASKS.read_text()
+    assert "llm-homelab-host-rules.yml.j2" in tasks
+    assert "/tmp/llm-homelab-host-rules.yml" in tasks
+    start = tasks.index("- name: Apply llm-homelab host PrometheusRule")
+    assert "k3s kubectl apply -f /tmp/llm-homelab-host-rules.yml" in tasks[start:start + 400]

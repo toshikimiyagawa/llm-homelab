@@ -192,6 +192,12 @@
         valuesContent: |-
           alertmanager:
             enabled: false
+          prometheus-node-exporter:
+            extraArgs:
+              # chart defaults (kept verbatim) + textfile collector for issue-146
+              - '--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)'
+              - '--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$'
+              - '--collector.textfile.directory=/host/root/var/lib/node_exporter/textfile_collector'
           grafana:
             adminPassword: "{{ grafana_admin_password }}"
             ingress:
@@ -258,6 +264,33 @@
   delay: 30
   until: prometheus_rollout.rc == 0
   changed_when: false
+  become: true
+  tags:
+    - prometheus
+
+- name: Render llm-homelab host PrometheusRule manifest
+  ansible.builtin.template:
+    src: llm-homelab-host-rules.yml.j2
+    dest: /tmp/llm-homelab-host-rules.yml
+    mode: "0600"
+  become: true
+  tags:
+    - prometheus
+
+- name: Apply llm-homelab host PrometheusRule
+  ansible.builtin.command: k3s kubectl apply -f /tmp/llm-homelab-host-rules.yml
+  register: host_rules_apply
+  changed_when: >-
+    'configured' in host_rules_apply.stdout or
+    'created' in host_rules_apply.stdout
+  become: true
+  tags:
+    - prometheus
+
+- name: Remove llm-homelab host PrometheusRule manifest from /tmp
+  ansible.builtin.file:
+    path: /tmp/llm-homelab-host-rules.yml
+    state: absent
   become: true
   tags:
     - prometheus
