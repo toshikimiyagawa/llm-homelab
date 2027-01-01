@@ -97,3 +97,60 @@ def test_host_rules_applied():  # issue-146 AC7
     assert "/tmp/llm-homelab-host-rules.yml" in tasks
     start = tasks.index("- name: Apply llm-homelab host PrometheusRule")
     assert "k3s kubectl apply -f /tmp/llm-homelab-host-rules.yml" in tasks[start:start + 400]
+
+
+DISCORD_SECRET_TMPL = ROLE_ROOT / "templates" / "alertmanager-discord-secret.yml.j2"
+PLAYBOOK = ROOT / "playbooks" / "08-prometheus.yml"
+
+
+def _alertmanager_values():
+    values = _kps_task()
+    start = values.index("          alertmanager:")
+    end = values.index("\n          prometheus-node-exporter:", start)
+    return values[start:end]
+
+
+def test_alertmanager_enabled_with_discord_route():  # issue-146 AC4
+    am = _alertmanager_values()
+    assert "enabled: true" in am
+    assert "enabled: false" not in am
+    assert 'receiver: "null"' in am
+    assert 'notify="discord"' in am
+    assert "receiver: discord" in am
+    assert "discord_configs:" in am
+    assert "send_resolved: true" in am
+    assert "repeat_interval: 24h" in am
+    assert (
+        "webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord-webhook/webhook_url"
+        in am
+    )
+    assert "- alertmanager-discord-webhook" in am
+
+
+def test_discord_webhook_not_in_helm_values():  # issue-146 AC5
+    assert "discord_webhook_url" not in _kps_task()
+
+
+def test_discord_secret_task_uses_no_log():  # issue-146 AC5
+    secret = DISCORD_SECRET_TMPL.read_text()
+    assert "kind: Secret" in secret
+    assert "name: alertmanager-discord-webhook" in secret
+    assert "stringData:" in secret
+    assert "webhook_url: {{ discord_webhook_url" in secret
+    tasks = TASKS.read_text()
+    for name in ("Render Alertmanager Discord webhook Secret",
+                 "Apply Alertmanager Discord webhook Secret"):
+        start = tasks.index(f"- name: {name}")
+        end = tasks.index("\n- name:", start + 1)
+        assert "no_log: true" in tasks[start:end], name
+    assert tasks.index("Apply Alertmanager Discord webhook Secret") < tasks.index(
+        "Deploy kube-prometheus-stack HelmChart addon"
+    )
+
+
+def test_prometheus_playbook_caches_discord_webhook():  # issue-146 AC5
+    playbook = PLAYBOOK.read_text()
+    start = playbook.index("- name: Cache Discord webhook URL")
+    block = playbook[start:start + 300]
+    assert "discord_webhook_url: \"{{ discord_webhook_url }}\"" in block
+    assert "no_log: true" in block
