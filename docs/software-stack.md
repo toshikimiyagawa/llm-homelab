@@ -50,20 +50,38 @@ k3s Deployment として `vllm` namespace に導入する。
 
 | 項目 | 設定値 |
 |------|--------|
-| image | `vllm/vllm-openai:latest` |
+| image | `vllm/vllm-openai:qwen38-flash-next` を digest `sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8` で固定 |
 | GPU | RTX Pro 6000（UUID: `GPU-079e606a-926e-e5d4-dcd3-6322c089ef8a`） |
-| モデル | `Qwen3.5-122B-A10B-NVFP4`（MoE 122B/10B、NVFP4 4bit、テキスト専用）を `/opt/models` に手動配置。初期 context は 32K |
+| モデル | `Qwen3.8-Flash-Next-NVFP4`（`primitive-ai/Qwen3.8-Flash-Next-NVFP4`、MoE 125B/6B active + 51B n-gram embedding、NVFP4 4bit、テキスト専用）を `/opt/models` に手動配置。context は 32K |
+| GPU メモリ | `gpu_memory_utilization=0.92`（VRAM 約 88.8GiB） |
+| ホスト RAM | n-gram embedding table（BF16 約 95GB = 約 89GiB）を CPU offload |
 | API | OpenAI 互換（`/v1/chat/completions`, `/v1/models`） |
+
+Qwen3.8-Flash-Next は n-gram embedding table が 96GB VRAM に載らないため、
+`VLLM_PLE_CPU_OFFLOAD=1` でホスト RAM に offload する。この機能は upstream vLLM
+に未マージ（PR #53899）のため、vLLM 公式 Docker Hub の専用 tag
+`qwen38-flash-next` を digest 固定で使う。`latest` は使わない。offload worker は
+`--distributed-executor-backend mp` がないと起動せず hang するため必須。
+table の読み込みに最大 1800 秒かかるため、`VLLM_PLE_OFFLOAD_READY_TIMEOUT=1800`
+とし、readiness probe は 2400 秒待つ。worker 間 IPC 用に `/dev/shm` を
+memory-backed `emptyDir`（`sizeLimit: 16Gi`）で mount する。
+
+`gpu_memory_utilization` は checkpoint の検証値 `0.92` とする（以前の `0.90` では
+VRAM が不足する）。GPU の発熱は VRAM 確保量ではなく同時処理量で決まるため、
+空冷・エアコンなし・24 時間稼働の前提に合わせて `vllm_max_num_seqs=4` を維持する
+（checkpoint の検証値は 36）。ホスト RAM は vLLM 以外を含めて約 101〜103GiB / 121GiB
+を使う見込みで、余裕は小さい。
 
 Hermes agent など OpenAI-compatible tool calling client から利用するため、
 vLLM は `--enable-auto-tool-choice`、`--reasoning-parser qwen3`、
 `--tool-call-parser qwen3_coder` を付けて起動する。さらに
 `--default-chat-template-kwargs '{"enable_thinking": false}'` を指定し、検索
 tool などを呼ぶ場面で reasoning のみを返して tool call しない挙動を避ける。
-`hermes` parser は Qwen3.5/Qwen3.6 の agentic tool calling では使わない。
-122B NVFP4 は 96GB VRAM に対して重いため、`vllm_max_model_len=32768` と
-`vllm_max_num_seqs=4` から開始し、実機で余裕が確認できた場合だけ後続 PR で
-引き上げる。
+thinking が必要なクライアントはリクエスト単位の `chat_template_kwargs` で有効化する。
+`hermes` parser は Qwen3.x の agentic tool calling では使わない。
+MTP speculative decoding は未使用（安定稼働後の follow-up）。
+
+モデル取得と切り戻しの手順は [operations.md](operations.md) の「vLLM モデル入れ替え」を参照する。
 
 アクセス URL（要 Cloudflare WARP 接続）:
 
@@ -179,7 +197,7 @@ Antec Flux Pro の温度表示は Linux ネイティブ実装として
 ローカルLLMをメインにし、必要時のみクラウドAPIを呼ぶ。
 
 ```text
-ローカルLLM (Qwen3.5-122B-A10B-NVFP4 on RTX Pro 6000)
+ローカルLLM (Qwen3.8-Flash-Next-NVFP4 on RTX Pro 6000)
 ├── ローカルで完結する処理
 ├── Web検索 -> Gemini API
 └── 複雑な推論 -> Anthropic API

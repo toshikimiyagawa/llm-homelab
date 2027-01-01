@@ -134,5 +134,13 @@
     "status": "completed",
     "handoff": null,
     "blocked_reason": null
+  },
+  {
+    "id": "qwen38-flash-next-nvfp4",
+    "phase": "verify",
+    "assigned_agent": "claude",
+    "status": "in_progress",
+    "handoff": null,
+    "blocked_reason": null
   }
 ]
