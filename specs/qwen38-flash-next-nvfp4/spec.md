@@ -1,6 +1,6 @@
 # Spec: Qwen3.8-Flash-Next NVFP4 vLLM migration
 
-**Status**: draft
+**Status**: frozen
 **Tier**: 2
 **Created**: 2027-01-01
 
