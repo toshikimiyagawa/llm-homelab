@@ -72,7 +72,7 @@ warp_private_network_cidr = "192.168.1.0/24"
 For the `llm01` home LAN, the intended local value is:
 
 ```hcl
-warp_private_network_cidr = "192.168.0.0/17"
+warp_private_network_cidr = "192.168.0.0/23"
 ```
 
 That CIDR is intentionally kept in local `terraform.tfvars`, which is ignored by

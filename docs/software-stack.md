@@ -112,7 +112,7 @@ Cloudflare WARP（Cloudflare One client）をリモートアクセスの主経�
 | 主用途 | OS レベル接続（SSH / vLLM / Ollama / Open WebUI） |
 | device enrollment | `allowed_email` の identity のみ許可 |
 | Split Tunnel | Include: `warp_private_network_cidr` |
-| 実環境 CIDR | `192.168.0.0/17`（local `terraform.tfvars` にのみ保存） |
+| 実環境 CIDR | `192.168.0.0/23`（local `terraform.tfvars` にのみ保存） |
 | 注意 | 接続元 LAN と CIDR が重複すると経路衝突しうる |
 
 確認:
