@@ -106,9 +106,10 @@ Alertmanager の Discord 通知先。URL 自体が投稿権限を持つシーク
 
 格納場所: `secrets/infra.sops.yml`（SOPS 暗号化）のキー名 `discord_webhook_url`
 
-`playbooks/08-prometheus.yml` が `no_log: true` で読み込み、`monitoring` namespace の Secret
-`alertmanager-discord-webhook`（キー `webhook_url`）として適用する。Alertmanager は
-`webhook_url_file` でこのファイルを参照するため、HelmChart の values には URL を書かない。
+`playbooks/08-prometheus.yml` が `no_log: true` で読み込み、Alertmanager の設定ファイルごと
+`monitoring` namespace の Secret `alertmanager-llm-homelab-config`（キー `alertmanager.yaml`）として適用する。
+一時マニフェストは `/tmp` に権限 0600 で書き、適用の成否にかかわらず削除する。HelmChart の values には URL を書かない。
+Kubernetes の Secret（と Operator が生成する設定 Secret）には平文で入るため、`monitoring` namespace の Secret 読み取り権限は管理者に限る。
 
 ## Cloudflare Tunnel token
 
