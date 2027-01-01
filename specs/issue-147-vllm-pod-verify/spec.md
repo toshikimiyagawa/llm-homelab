@@ -1,7 +1,7 @@
 # Spec: issue-147-vllm-pod-verify
 
 - Tier: 1
-- Status: draft
+- Status: frozen
 - Issue: #147
 
 ## Intent
