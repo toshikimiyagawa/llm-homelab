@@ -121,31 +121,39 @@
   tags:
     - prometheus
 
-- name: Deploy Alertmanager Discord webhook Secret
+- name: Deploy Alertmanager config Secret
   no_log: true
   become: true
   tags:
     - prometheus
   block:
-    - name: Render Alertmanager Discord webhook Secret
+    - name: Render Alertmanager config Secret
       ansible.builtin.template:
-        src: alertmanager-discord-secret.yml.j2
-        dest: /tmp/alertmanager-discord-secret.yml
+        src: alertmanager-config-secret.yml.j2
+        dest: /tmp/alertmanager-config-secret.yml
         mode: "0600"
-      no_log: true
 
-    - name: Apply Alertmanager Discord webhook Secret
-      ansible.builtin.command: k3s kubectl apply -f /tmp/alertmanager-discord-secret.yml
-      register: prometheus_discord_secret_apply
+    - name: Apply Alertmanager config Secret
+      ansible.builtin.command: k3s kubectl apply -f /tmp/alertmanager-config-secret.yml
+      register: prometheus_am_config_secret_apply
       changed_when: >-
-        'configured' in prometheus_discord_secret_apply.stdout or
-        'created' in prometheus_discord_secret_apply.stdout
-      no_log: true
+        'configured' in prometheus_am_config_secret_apply.stdout or
+        'created' in prometheus_am_config_secret_apply.stdout
   always:
-    - name: Remove Alertmanager Discord webhook Secret manifest from /tmp
+    - name: Remove Alertmanager config Secret manifest from /tmp
       ansible.builtin.file:
-        path: /tmp/alertmanager-discord-secret.yml
+        path: /tmp/alertmanager-config-secret.yml
         state: absent
+
+- name: Remove legacy Alertmanager Discord webhook Secret
+  ansible.builtin.command: >-
+    k3s kubectl -n {{ prometheus_namespace }}
+    delete secret alertmanager-discord-webhook --ignore-not-found
+  register: prometheus_legacy_secret_delete
+  changed_when: "'deleted' in prometheus_legacy_secret_delete.stdout"
+  become: true
+  tags:
+    - prometheus
 
 - name: Create node-exporter textfile collector directory
   ansible.builtin.file:
@@ -219,22 +227,8 @@
           alertmanager:
             enabled: true
             alertmanagerSpec:
-              secrets:
-                - alertmanager-discord-webhook
-            config:
-              route:
-                receiver: "null"
-                repeat_interval: 24h
-                routes:
-                  - receiver: discord
-                    matchers:
-                      - 'notify="discord"'
-              receivers:
-                - name: "null"
-                - name: discord
-                  discord_configs:
-                    - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord-webhook/webhook_url
-                      send_resolved: true
+              useExistingSecret: true
+              configSecret: alertmanager-llm-homelab-config
           prometheus-node-exporter:
             extraArgs:
               # chart defaults (kept verbatim) + textfile collector for issue-146

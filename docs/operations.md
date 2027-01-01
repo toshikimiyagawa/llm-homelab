@@ -574,8 +574,8 @@ cat /var/lib/node_exporter/textfile_collector/llm_homelab_host_status.prom
 
 1. Discord のチャンネル設定 → 連携サービス → ウェブフック で URL を発行する（ローテーション時は旧 Webhook を削除する）。
 2. `sops secrets/infra.sops.yml` で `discord_webhook_url` を登録・更新する。URL をシェル履歴やログに残さない。
-3. `ansible-playbook playbooks/08-prometheus.yml` を実行して Secret `alertmanager-discord-webhook` を更新する。
-   Alertmanager は通知のたびに `webhook_url_file` を読むため再起動は不要（kubelet が Secret を反映するまで数分かかることがある）。
+3. `ansible-playbook playbooks/08-prometheus.yml` を実行して、Alertmanager の設定 Secret `alertmanager-llm-homelab-config` を更新する。
+   Operator と config-reloader が変更を検知して Alertmanager の設定を再読み込みするため、再起動は不要（反映まで数分かかることがある）。
 
 ### テスト通知
 

@@ -183,6 +183,9 @@ k3s HelmChart addon として `monitoring` namespace に導入する。
 TLS 証明書は cert-manager が Let's Encrypt DNS01 チャレンジ（Cloudflare）で自動取得する。
 
 Alertmanager も kube-prometheus-stack で有効化し、`notify: discord` ラベルを持つアラートだけを Discord Webhook へ通知する（それ以外は `"null"` receiver に捨てる）。
+Alertmanager の設定ファイルは chart の values ではなく、Ansible が作る Secret `alertmanager-llm-homelab-config` で渡す
+（`alertmanagerSpec.useExistingSecret`）。Webhook URL を HelmChart の values に残さないためと、
+chart 68.4.0 の Prometheus Operator（v0.79.2）が Discord の URL をファイルから読む設定に対応していないため。
 ホスト状態（再起動待ち・NVIDIA ドライバ不一致）は systemd timer（`llm-homelab-host-status.timer`、5 分毎）が
 node-exporter の textfile collector（`/var/lib/node_exporter/textfile_collector`）へ書き出し、PrometheusRule `llm-homelab-host` で評価する。
 運用手順は [operations.md](operations.md) の「再起動待ち・NVIDIA ドライバ不一致の通知」を参照。
