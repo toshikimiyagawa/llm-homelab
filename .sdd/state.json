@@ -1,7 +1,1 @@
-{
-  "feature": "issue-146-alertmanager-config-secret",
-  "tier": 1,
-  "phase": "implement",
-  "spec": "specs/issue-146-alertmanager-config-secret/",
-  "note": "approved design change (option 1) after Task 5 STOP"
-}
+{"tier":0,"phase":"done","note":"no active feature"}
