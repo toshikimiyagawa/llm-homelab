@@ -47,37 +47,86 @@ def test_deployment_sets_max_model_len():
 
 
 def test_deployment_caps_max_num_seqs_for_mamba_cache():
-    # Qwen3.5-122B-A10B-NVFP4 starts with low concurrency on one 96GB GPU.
     content = DEPLOYMENT_TMPL.read_text()
     assert '"--max-num-seqs"' in content
     assert "vllm_max_num_seqs" in content
 
 
-def test_default_max_num_seqs_within_mamba_block_limit():
+def test_runtime_limits():
+    # Qwen3.8-Flash-Next-NVFP4: checkpoint-validated gpu util / context,
+    # concurrency kept at 4 for the air-cooled 24/7 host.
     content = DEFAULTS.read_text()
-    match = re.search(r"^vllm_max_num_seqs:\s*(\d+)", content, re.MULTILINE)
-    assert match, "vllm_max_num_seqs must be set in defaults"
-    assert int(match.group(1)) == 4
-
-
-def test_group_vars_serves_qwen35_122b_nvfp4():
-    content = GROUP_VARS.read_text()
-    assert "vllm_model: /models/Qwen3.5-122B-A10B-NVFP4" in content
-    assert "vllm_served_model_name: qwen3.5-122b-a10b-nvfp4" in content
-
-
-def test_default_model_dir_is_qwen35_122b_nvfp4():
-    content = DEFAULTS.read_text()
-    assert "vllm_model_dir: Qwen3.5-122B-A10B-NVFP4" in content
-
-
-def test_default_max_model_len_is_conservative_for_122b_nvfp4():
-    content = DEFAULTS.read_text()
+    assert 'vllm_gpu_memory_utilization: "0.92"' in content
     assert "yarn" not in content
     assert "vllm_rope_scaling_dict" not in content
-    match = re.search(r"^vllm_max_model_len:\s*(\d+)", content, re.MULTILINE)
-    assert match, "vllm_max_model_len must be set in defaults"
-    assert int(match.group(1)) == 32768
+    seqs = re.search(r"^vllm_max_num_seqs:\s*(\d+)", content, re.MULTILINE)
+    assert seqs and int(seqs.group(1)) == 4
+    ctx = re.search(r"^vllm_max_model_len:\s*(\d+)", content, re.MULTILINE)
+    assert ctx and int(ctx.group(1)) == 32768
+
+
+def test_group_vars_serves_qwen38_flash_next_nvfp4():
+    content = GROUP_VARS.read_text()
+    assert "vllm_model: /models/Qwen3.8-Flash-Next-NVFP4" in content
+    assert "vllm_served_model_name: qwen3.8-flash-next-nvfp4" in content
+
+
+def test_default_model_dir_is_qwen38_flash_next_nvfp4():
+    content = DEFAULTS.read_text()
+    assert "vllm_model_dir: Qwen3.8-Flash-Next-NVFP4" in content
+
+
+def test_image_is_pinned_by_digest():
+    defaults = DEFAULTS.read_text()
+    assert "vllm_image_repository: vllm/vllm-openai" in defaults
+    assert (
+        'vllm_image_digest: "sha256:'
+        'fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8"'
+    ) in defaults
+    assert "vllm_image_tag" not in defaults
+    assert "latest" not in defaults
+    tmpl = DEPLOYMENT_TMPL.read_text()
+    assert "@{{ vllm_image_digest }}" in tmpl
+    assert "vllm/vllm-openai:{{" not in tmpl
+
+
+def test_deployment_enables_ngram_cpu_offload():
+    content = DEPLOYMENT_TMPL.read_text()
+    assert "VLLM_PLE_CPU_OFFLOAD" in content
+    assert "VLLM_PLE_OFFLOAD_READY_TIMEOUT" in content
+    assert '"1800"' in content
+    assert '"--distributed-executor-backend"' in content
+    assert '"mp"' in content
+
+
+def test_deployment_mounts_memory_backed_shm():
+    content = DEPLOYMENT_TMPL.read_text()
+    assert "mountPath: /dev/shm" in content
+    assert "medium: Memory" in content
+    assert "sizeLimit: 16Gi" in content
+
+
+def test_readiness_waits_for_table_load():
+    content = DEPLOYMENT_TMPL.read_text()
+    probe = content[content.index("readinessProbe:"):]
+    initial = int(re.search(r"initialDelaySeconds:\s*(\d+)", probe).group(1))
+    period = int(re.search(r"periodSeconds:\s*(\d+)", probe).group(1))
+    threshold = int(re.search(r"failureThreshold:\s*(\d+)", probe).group(1))
+    assert initial + period * threshold >= 2400
+
+
+def test_deployment_excludes_unapproved_options():
+    content = DEPLOYMENT_TMPL.read_text()
+    assert '"--quantization"' not in content
+    assert "moe_wna16" not in content
+    assert "--speculative-config" not in content
+    assert "SYS_PTRACE" not in content
+
+
+def test_rollout_wait_not_shortened():
+    content = TASKS.read_text()
+    assert "retries: 15" in content
+    assert "delay: 120" in content
 
 
 def test_tasks_do_not_modify_model_config_for_yarn():

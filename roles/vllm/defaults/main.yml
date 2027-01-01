@@ -1,15 +1,19 @@
 ---
 vllm_namespace: vllm
-vllm_image_tag: latest
-vllm_model: /models/Qwen3.5-122B-A10B-NVFP4
-vllm_served_model_name: qwen3.5-122b-a10b-nvfp4
+# Upstream vLLM lacks n-gram CPU offload (PR #53899), so pin the dedicated
+# qwen38-flash-next image by digest instead of a floating tag.
+vllm_image_repository: vllm/vllm-openai
+vllm_image_digest: "sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8"
+vllm_model: /models/Qwen3.8-Flash-Next-NVFP4
+vllm_served_model_name: qwen3.8-flash-next-nvfp4
 vllm_gpu_uuid: GPU-079e606a-926e-e5d4-dcd3-6322c089ef8a
 vllm_models_host_path: /opt/models
 vllm_domain: "vllm.{{ base_domain }}"
-vllm_gpu_memory_utilization: "0.90"
+# Checkpoint-validated value for one RTX Pro 6000 96GB. GPU heat follows
+# concurrency, not VRAM reservation, so concurrency stays low below.
+vllm_gpu_memory_utilization: "0.92"
 vllm_port: 8000
-vllm_model_dir: Qwen3.5-122B-A10B-NVFP4
-# Qwen3.5-122B-A10B-NVFP4 is much larger than Qwen3.6-35B-A3B; start
-# conservatively on one RTX Pro 6000 96GB and tune upward only after rollout.
+vllm_model_dir: Qwen3.8-Flash-Next-NVFP4
 vllm_max_model_len: 32768
+# Air-cooled 24/7 host without AC: keep concurrency low (checkpoint uses 36).
 vllm_max_num_seqs: 4
