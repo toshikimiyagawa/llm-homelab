@@ -392,11 +392,10 @@
 
 - name: Verify Prometheus pod is Running
   ansible.builtin.command: >-
-    k3s kubectl -n {{ prometheus_namespace }} get pod
-    -l app.kubernetes.io/name=prometheus
-    -o jsonpath='{.items[0].status.phase}'
-  register: prometheus_phase
-  failed_when: prometheus_phase.stdout != "Running"
+    k3s kubectl -n {{ prometheus_namespace }} get statefulset prometheus-kube-prometheus-stack-prometheus
+    -o jsonpath='{.status.readyReplicas}'
+  register: prometheus_ready
+  failed_when: prometheus_ready.stdout != "1"
   changed_when: false
   become: true
   tags:
@@ -405,11 +404,10 @@
 
 - name: Verify Grafana pod is Running
   ansible.builtin.command: >-
-    k3s kubectl -n {{ prometheus_namespace }} get pod
-    -l app.kubernetes.io/name=grafana
-    -o jsonpath='{.items[0].status.phase}'
-  register: grafana_phase
-  failed_when: grafana_phase.stdout != "Running"
+    k3s kubectl -n {{ prometheus_namespace }} get deployment kube-prometheus-stack-grafana
+    -o jsonpath='{.status.readyReplicas}'
+  register: grafana_ready
+  failed_when: grafana_ready.stdout != "1"
   changed_when: false
   become: true
   tags:
@@ -419,10 +417,7 @@
 - name: Verify node-exporter metrics are scraped by Prometheus
   ansible.builtin.shell: |
     set -o pipefail
-    k3s kubectl -n {{ prometheus_namespace }} exec \
-      "$(k3s kubectl -n {{ prometheus_namespace }} get pod \
-        -l app.kubernetes.io/name=prometheus \
-        -o jsonpath='{.items[0].metadata.name}')" \
+    k3s kubectl -n {{ prometheus_namespace }} exec statefulset/prometheus-kube-prometheus-stack-prometheus \
       -c prometheus -- \
       wget -q -O- \
       'http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22node-exporter%22%7D' | \
@@ -438,10 +433,7 @@
 - name: Verify DCGM Exporter metrics are scraped by Prometheus
   ansible.builtin.shell: |
     set -o pipefail
-    k3s kubectl -n {{ prometheus_namespace }} exec \
-      "$(k3s kubectl -n {{ prometheus_namespace }} get pod \
-        -l app.kubernetes.io/name=prometheus \
-        -o jsonpath='{.items[0].metadata.name}')" \
+    k3s kubectl -n {{ prometheus_namespace }} exec statefulset/prometheus-kube-prometheus-stack-prometheus \
       -c prometheus -- \
       wget -q -O- \
       'http://localhost:9090/api/v1/query?query=up%7Bjob%3D%22dcgm-exporter%22%7D' | \
