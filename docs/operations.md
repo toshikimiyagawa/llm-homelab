@@ -470,6 +470,57 @@ ansible-playbook playbooks/23-cloudflare-smoke-test.yml
 
 サーバーが応答しない場合:
 
-1. Tailscale経由でSSH接続を試す。
+1. Tailscale経由でSSH接続を試す。Tailscale 自体がつながらない場合は「Tailscale 接続の復旧」を参照する。
 2. ダメなら実家に物理アクセスを依頼する。
 3. 復旧後、`ansible-playbook playbooks/site.yml`で再構築できる状態を維持する。
+
+## Tailscale 接続の復旧
+
+### 前提: llm01 は key expiry を無効化する
+
+Tailscale のノードキーは既定で 180 日で期限切れになる。llm01 は長期停止がありうるため、停止中に期限が切れると起動後に `NeedsLogin` のままリモートアクセスできなくなる。
+
+- Tailscale 管理画面の Machines で llm01 の「…」→ **Disable key expiry** を設定する。
+- 新規登録・再登録した場合も、登録直後に同じ設定を行う。
+- 確認: `tailscale status --json` の `Self.KeyExpiry` が空（`null`）であること。
+
+```bash
+ssh llm01 'tailscale status --json | python3 -c "import json,sys;d=json.load(sys.stdin);print(d[\"BackendState\"], d[\"Self\"].get(\"KeyExpiry\"))"'
+```
+
+### 切り分け
+
+LAN 経由で llm01 に SSH し、状態とログを確認する。
+
+```bash
+tailscale status
+sudo journalctl -u tailscaled -b --no-pager | grep -E "nodeKeyExpired|invalid key|NeedsLogin"
+```
+
+| ログ / 状態 | 原因 |
+|-------------|------|
+| `nodeKeyExpired=true` / `server reports new node key ... has expired` | ノードキーの期限切れ |
+| `invalid key: API key does not exist` | SOPS の `tailscale_auth_key` が失効・削除済み |
+| `NeedsLogin` のみ（上記なし） | 未ログイン。auth key で再認証する |
+
+起動直後の `network is unreachable` などはネットワーク初期化中の一時エラーで、通常は原因ではない。
+
+### 復旧手順
+
+1. Tailscale 管理画面で auth key を発行する（Reusable: off、Ephemeral: **off**、Expiration は短くてよい）。
+2. Mac（age 秘密鍵がある環境）で SOPS の値を更新し、feature ブランチでコミットする。
+
+   ```bash
+   sops secrets/infra.sops.yml   # tailscale_auth_key を差し替える
+   ```
+
+3. playbook を再実行する。
+
+   ```bash
+   ansible-playbook -i inventory/hosts.yml playbooks/07-tailscale.yml
+   ```
+
+4. `tailscale status` が `Running` になったことを確認する。
+5. 管理画面で llm01 の **Disable key expiry** を設定し、重複したマシン（`llm01-1` など）があれば古い方を削除する。
+
+auth key を使わず一時的に復旧する場合は、`ssh -t llm01 sudo tailscale up` で表示される URL をブラウザで開いて認証する。この場合も SOPS の auth key は別途ローテーションしておく。
