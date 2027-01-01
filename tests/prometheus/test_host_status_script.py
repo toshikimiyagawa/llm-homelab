@@ -90,3 +90,13 @@ def test_output_written_atomically():
     assert PROM_FILE in script
     assert "mktemp" in script
     assert re.search(r"\bmv\b", script)
+
+
+def test_userspace_picks_highest_version_by_version_order(tmp_path):
+    # 580.95.05 sorts after 580.173.02 alphabetically; version order must win.
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib" / "libnvidia-ml.so.580.95.05").write_text("")
+    output = _run(tmp_path, loaded="580.173.02", module="580.173.02", userspace="580.173.02")
+    value, labels = _value(output, "llm_homelab_nvidia_driver_mismatch")
+    assert 'userspace="580.173.02"' in labels
+    assert value == 0

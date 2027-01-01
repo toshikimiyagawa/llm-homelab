@@ -121,34 +121,31 @@
   tags:
     - prometheus
 
-- name: Render Alertmanager Discord webhook Secret
-  ansible.builtin.template:
-    src: alertmanager-discord-secret.yml.j2
-    dest: /tmp/alertmanager-discord-secret.yml
-    mode: "0600"
+- name: Deploy Alertmanager Discord webhook Secret
   no_log: true
   become: true
   tags:
     - prometheus
+  block:
+    - name: Render Alertmanager Discord webhook Secret
+      ansible.builtin.template:
+        src: alertmanager-discord-secret.yml.j2
+        dest: /tmp/alertmanager-discord-secret.yml
+        mode: "0600"
+      no_log: true
 
-- name: Apply Alertmanager Discord webhook Secret
-  ansible.builtin.command: k3s kubectl apply -f /tmp/alertmanager-discord-secret.yml
-  register: prometheus_discord_secret_apply
-  changed_when: >-
-    'configured' in prometheus_discord_secret_apply.stdout or
-    'created' in prometheus_discord_secret_apply.stdout
-  no_log: true
-  become: true
-  tags:
-    - prometheus
-
-- name: Remove Alertmanager Discord webhook Secret manifest from /tmp
-  ansible.builtin.file:
-    path: /tmp/alertmanager-discord-secret.yml
-    state: absent
-  become: true
-  tags:
-    - prometheus
+    - name: Apply Alertmanager Discord webhook Secret
+      ansible.builtin.command: k3s kubectl apply -f /tmp/alertmanager-discord-secret.yml
+      register: prometheus_discord_secret_apply
+      changed_when: >-
+        'configured' in prometheus_discord_secret_apply.stdout or
+        'created' in prometheus_discord_secret_apply.stdout
+      no_log: true
+  always:
+    - name: Remove Alertmanager Discord webhook Secret manifest from /tmp
+      ansible.builtin.file:
+        path: /tmp/alertmanager-discord-secret.yml
+        state: absent
 
 - name: Create node-exporter textfile collector directory
   ansible.builtin.file:
@@ -227,9 +224,6 @@
             config:
               route:
                 receiver: "null"
-                group_by: ["alertname"]
-                group_wait: 30s
-                group_interval: 5m
                 repeat_interval: 24h
                 routes:
                   - receiver: discord

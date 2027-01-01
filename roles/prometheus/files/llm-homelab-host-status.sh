@@ -24,13 +24,13 @@ fi
 
 installed_module="$(bash -c "$MODINFO_VERSION_CMD" 2>/dev/null | head -n 1)"
 
-userspace=""
-# shellcheck disable=SC2086
-for lib in $NVML_LIB_GLOB; do
-  [ -e "$lib" ] || continue
-  userspace="$(basename "$lib" | sed 's/^libnvidia-ml\.so\.//')"
-done
-userspace="$(printf '%s\n' "$userspace" | sort -V | tail -n 1)"
+userspace="$(
+  # shellcheck disable=SC2086
+  for lib in $NVML_LIB_GLOB; do
+    [ -e "$lib" ] || continue
+    basename "$lib" | sed 's/^libnvidia-ml\.so\.//'
+  done | sort -V | tail -n 1
+)"
 
 mismatch=0
 if [ -z "$loaded" ] || [ "$loaded" != "$installed_module" ] || [ "$loaded" != "$userspace" ]; then

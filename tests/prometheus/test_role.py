@@ -173,3 +173,14 @@ def test_docs_describe_discord_alerts():  # issue-146 AC8
     ):
         assert word in section, word
     assert "discord_webhook_url" in sec
+
+
+def test_discord_secret_manifest_removed_in_always():  # issue-146 AC5 (final review)
+    tasks = TASKS.read_text()
+    start = tasks.index("- name: Deploy Alertmanager Discord webhook Secret")
+    block = tasks[start:tasks.index("\n- name:", start + 1)]
+    assert "no_log: true" in block
+    body, always = block.split("  always:", 1)
+    assert "Apply Alertmanager Discord webhook Secret" in body
+    assert "path: /tmp/alertmanager-discord-secret.yml" in always
+    assert "state: absent" in always
