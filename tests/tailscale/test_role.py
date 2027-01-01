@@ -58,7 +58,7 @@ def test_diagnostics_run_only_when_up_failed():  # AC3
         when = re.search(r"(?ms)^\s+when:\s*(.*?)(?=^\s+\w+:|\Z)", block)
         assert when, f"{name} must be conditional"
         cond = when.group(1)
-        assert "tailscale_up" in cond and "rc" in cond, f"{name} must run only on failure"
-        assert "skipped" in cond or "is not skipped" in cond or "is defined" in cond, (
+        assert "tailscale_up.rc != 0" in cond, f"{name} must run only on failure"
+        assert "tailscale_up is not skipped" in cond, (
             f"{name} must not run when tailscale up was skipped"
         )
