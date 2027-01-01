@@ -57,11 +57,35 @@
   ansible.builtin.command: >
     tailscale up --auth-key={{ tailscale_auth_key }}
     {{ tailscale_up_flags }}
+  register: tailscale_up
   no_log: true
   changed_when: true
+  failed_when: false
   become: true
   when: >
     tailscale_status.rc != 0 or
     (tailscale_status.stdout | from_json).BackendState | default('') != 'Running'
+  tags:
+    - tailscale
+
+# `tailscale up` の出力は auth key を含みうるため no_log のまま隠し、
+# 失敗理由は auth key を含まない `tailscale status` の health メッセージで示す。
+- name: Collect Tailscale status after failed connect
+  ansible.builtin.command: tailscale status
+  register: tailscale_up_failure_status
+  changed_when: false
+  failed_when: false
+  become: true
+  when: tailscale_up is not skipped and tailscale_up.rc != 0
+  tags:
+    - tailscale
+
+- name: Fail with Tailscale connect error
+  ansible.builtin.fail:
+    msg: >-
+      tailscale up failed (rc={{ tailscale_up.rc }}).
+      tailscale status: {{ tailscale_up_failure_status.stdout_lines
+      + tailscale_up_failure_status.stderr_lines }}
+  when: tailscale_up is not skipped and tailscale_up.rc != 0
   tags:
     - tailscale
